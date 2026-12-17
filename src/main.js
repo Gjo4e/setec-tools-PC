@@ -124,22 +124,43 @@ function remember(p){if(p.code&&p.handle){skuHandles.set(p.code,p.handle);try{fs
 async function searchLive(q,s){
  const exact=/^\d{4,8}$/.test(q),cached=skuHandles.get(q);
  if(cached){try{const p=await detailFor({handle:cached},s);if(p.code===q)return [p];}catch{}skuHandles.delete(q);}
+ try{const indexed=await indexedSearch(q,'',30);if(indexed.length){const selected=exact?indexed.filter(h=>String(h.external_id)===q):indexed;if(selected.length){const results=await Promise.all(selected.map(async h=>{try{return remember(await detailFor(h,s));}catch{return indexedProduct(h);}}));return results;}}}catch{}
  const hits=await merchantSearch(q);if(!hits.length)return [];
  hits.sort((a,b)=>Number(b.code===q)-Number(a.code===q));
  const load=async h=>remember(await detailFor(h,s));
  if(exact){for(let i=0;i<Math.min(hits.length,25);i+=8){try{return [await Promise.any(hits.slice(i,i+8).map(async h=>{const p=await load(h);if(p.code!==q)throw Error('different SKU');return p;}))];}catch{}}return [];}
  const found=[];for(let i=0;i<Math.min(hits.length,30);i+=8){const batch=await Promise.allSettled(hits.slice(i,i+8).map(load));for(const v of batch)if(v.status==='fulfilled')found.push(v.value);}return found;
 }
+let searchAuthorization='';
+function watchSearch(wc){
+ wc.session.webRequest.onBeforeSendHeaders({urls:['https://search.sp.solslab.dev/indexes/products/search']},(details,callback)=>{
+ const entry=Object.entries(details.requestHeaders).find(([k])=>k.toLowerCase()==='authorization');
+ if(entry&&/^Bearer /i.test(entry[1]))searchAuthorization=entry[1];
+ callback({requestHeaders:details.requestHeaders});
+ });
+}
+async function indexedSearch(q='',category='',limit=60,offset=0){
+ if(!searchAuthorization){await catalogPage('https://www.setec.mk/');for(let i=0;i<20&&!searchAuthorization;i++)await wait(250);}
+ if(!searchAuthorization)throw Error('Setec search authorization unavailable');
+ const filter=["status = 'published'","is_web_active = 'true'"];
+ if(category)filter.push('product_categories.handle = '+JSON.stringify(category));
+ if(/^\d{4,8}$/.test(q))filter.push('external_id = '+JSON.stringify(q));
+ const response=await net.fetch('https://search.sp.solslab.dev/indexes/products/search',{method:'POST',headers:{Authorization:searchAuthorization,'Content-Type':'application/json'},body:JSON.stringify({q:/^\d{4,8}$/.test(q)?'':q,filter:filter.join(' AND '),limit,offset,matchingStrategy:'all'}),signal:AbortSignal.timeout(9000)});
+ if(!response.ok){if(response.status===401||response.status===403)searchAuthorization='';throw Error('Search HTTP '+response.status);}
+ const raw=await response.json();if(!Array.isArray(raw.hits))throw Error('Invalid search response');return raw.hits;
+}
+function indexedProduct(hit){const p=parseProduct(hit);p.category=hit.product_categories?.at(-1)?.name||p.category;p.brand=hit.brand_name||p.brand;if(Number.isFinite(hit.total_web_quantity)){p.stockKnown=true;p.stock=[{name:'Вкупна веб-залиха',quantity:hit.total_web_quantity}];}return p;}
 let catalogWindow,catalogQueue=Promise.resolve(),catalogCache=new Map();
 function catalogTask(task){const result=catalogQueue.then(task,task);catalogQueue=result.catch(()=>{});return result;}
 async function catalogPage(url){
- if(!catalogWindow||catalogWindow.isDestroyed()){catalogWindow=new BrowserWindow({show:false,width:1440,height:1000,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:setec-catalog'}});catalogWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));}
+ if(!catalogWindow||catalogWindow.isDestroyed()){catalogWindow=new BrowserWindow({show:false,width:1440,height:1000,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:setec-catalog'}});catalogWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));watchSearch(catalogWindow.webContents);}
  const wc=catalogWindow.webContents;await Promise.race([wc.loadURL(url),new Promise((_,reject)=>setTimeout(()=>reject(Error('Setec каталогот не одговори.')),12000))]);return wc;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const productLinks=()=>Array.from(new Set([...document.querySelectorAll('a[href*="/products/"]')].map(a=>a.href))).map(href=>{try{const u=new URL(href);return ['setec.mk','www.setec.mk'].includes(u.hostname)?u.pathname.split('/').filter(Boolean).pop():null;}catch{return null;}}).filter(Boolean);
 async function catalogProducts(url,home=false){
  const cached=catalogCache.get(url);if(cached&&Date.now()-cached.time<120000)return cached.data;
+ if(!home&&new URL(url).pathname.startsWith('/category/')){try{const slug=decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop());const data=[];for(let offset=0;offset<600;offset+=60){const hits=await indexedSearch('',slug,60,offset);data.push(...hits.map(indexedProduct));if(hits.length<60)break;}if(data.length){catalogCache.set(url,{time:Date.now(),data});return data;}}catch{}}
  const wc=await catalogPage(url);let handles=[];
  for(let i=0;i<12;i++){handles=await wc.executeJavaScript('('+productLinks.toString()+')()');if(handles.length)break;await wait(300);}
  if(home){const labels=await wc.executeJavaScript(`[...document.querySelectorAll('button')].filter(b=>b.closest('section')?.innerText.includes('Сетек препорачува')).map(b=>b.innerText.trim()).filter(Boolean).slice(0,8)`);for(const label of labels){await wc.executeJavaScript(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()===${JSON.stringify(label)})?.click()`);await wait(350);handles.push(...await wc.executeJavaScript('('+productLinks.toString()+')()'));}}
@@ -148,14 +169,12 @@ async function catalogProducts(url,home=false){
 }
 async function catalogCategories(){
  const cached=catalogCache.get('categories');if(cached&&Date.now()-cached.time<3600000)return cached.data;
- const wc=await catalogPage('https://www.setec.mk/');await wait(500);
- const open=await wc.executeJavaScript(`(()=>{const e=[...document.querySelectorAll('button,a,span,div')].find(e=>e.children.length===0&&e.textContent.trim()==='ПРОИЗВОДИ');if(!e)return null;const r=e.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);
- if(open){wc.sendInputEvent({type:'mouseMove',...open});wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...open});wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...open});await wait(400);}
- const scan=()=>[...document.querySelectorAll('a[href]')].filter(a=>a.getClientRects().length).map(a=>({name:a.innerText.trim(),url:a.href})).filter(a=>a.name&&a.name.length<160&&/\/(categories|category|collections|collection)\//i.test(new URL(a.url).pathname));
- const items=await wc.executeJavaScript('('+scan.toString()+')()');
- const roots=await wc.executeJavaScript(`(()=>{const names=['КОМПЈУТЕРИ И IT ОПРЕМА','ПРЕНОСНИ КОМПЈУТЕРИ И ТАБЛЕТИ','КОНЗОЛИ ЗА ИГРАЊЕ','ТВ/АУДИО/ВИДЕО','ТЕЛЕФОНИ/ФОТО И НАВИГАЦИЈА','БЕЛА ТЕХНИКА','МАЛИ АПАРАТИ','ЛАДЕЊЕ И ГРЕЕЊЕ','СПОРТ И РЕКРЕАЦИЈА','ДОМ, ГРАДИНА И АЛАТИ','ОСВЕТЛУВАЊЕ И БАТЕРИИ','ЗЕЛЕНА ЕНЕРГИЈА И СИСТЕМИ ЗА СКЛАДИРАЊЕ'];return [...document.querySelectorAll('a,button,span,div')].filter(e=>e.children.length===0&&names.includes(e.textContent.trim().toUpperCase())&&e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {name:e.textContent.trim(),x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};});})()`);
- const groups=[];for(const root of roots){wc.sendInputEvent({type:'mouseMove',x:root.x,y:root.y});await wait(220);const links=await wc.executeJavaScript('('+scan.toString()+')()');groups.push({name:root.name,links:[...new Map(links.map(l=>[l.url,l])).values()]});}
- const data=groups.length?groups:[{name:'Категории од Setec',links:[...new Map(items.map(l=>[l.url,l])).values()]}];if(data.some(g=>g.links.length))catalogCache.set('categories',{time:Date.now(),data});return data;
+ const raw=await fetchJson('https://www.setec.mk/api/strapi/category?locale=mk-MK&withSubcategories=true',{});
+ if(!Array.isArray(raw.categories)||!raw.categories.length)throw Error('Setec не врати категории.');
+ const node=c=>({name:String(c.name||''),id:c.medusaID, url:c.link?new URL(c.link,'https://www.setec.mk/').href:'https://www.setec.mk/category/'+encodeURIComponent(c.slug),children:(c.categories||[]).map(node)});
+ const flatten=nodes=>nodes.flatMap(n=>[n,...flatten(n.children)]);
+ const data=raw.categories.map(c=>({name:c.name,children:(c.categories||[]).map(node),links:flatten((c.categories||[]).map(node))}));
+ catalogCache.set('categories',{time:Date.now(),data});return data;
 }
 function plainDescription(value){return typeof value==='string'?value.replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim():'';}
 async function enrichProduct(product){
@@ -204,7 +223,7 @@ app.whenReady().then(()=>{
  restoreSku();
  ipcMain.handle('catalog:home',()=>catalogTask(()=>catalogProducts('https://www.setec.mk/',true)));
  ipcMain.handle('catalog:categories',()=>catalogTask(catalogCategories));
- ipcMain.handle('catalog:products',(_e,url)=>{const u=new URL(String(url));if(!SETEC_ORIGINS.has(u.hostname)||u.protocol!=='https:'||! /\/(categories|category|collections|collection)\//i.test(u.pathname))throw Error('Недозволена категорија.');return catalogTask(()=>catalogProducts(u.href));});
+ ipcMain.handle('catalog:products',(_e,url)=>{const u=new URL(String(url));if(!SETEC_ORIGINS.has(u.hostname)||u.protocol!=='https:'||! (/\/(categories|category|collections|collection)\//i.test(u.pathname)||u.pathname==='/search-result'))throw Error('Недозволена категорија.');return catalogTask(()=>catalogProducts(u.href));});
   ipcMain.handle('ai:configured',()=>Boolean(aiKey()));
   ipcMain.handle('ai:save',(_e,key)=>{if(typeof key!=='string'||key.length>500)throw Error('Невалиден клуч.');if(!key.trim()){fs.rmSync(aiFile(),{force:true});return false;}if(!safeStorage.isEncryptionAvailable())throw Error('Безбедното складирање не е достапно.');fs.writeFileSync(aiFile(),safeStorage.encryptString(key.trim()));return true;});
   ipcMain.handle('ai:run',(_e,mode,products)=>{if(!['test','description','compare','pc','classify'].includes(mode)||!Array.isArray(products)||(mode==='pc'?(products.length<2||products.length>8):products.length!==(mode==='compare'?2:['description','classify'].includes(mode)?1:0)))throw Error('Невалидно AI барање.');return gemini(mode,products);});
