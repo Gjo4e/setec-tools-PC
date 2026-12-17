@@ -230,6 +230,14 @@ async function gemini(mode,products){
 }
 app.whenReady().then(()=>{
  restoreSku();
+ ipcMain.handle('prices:central',async(_e,key)=>{
+  if(typeof key!=='string'||(key!=='manifest'&&!/^\d{1,20}$/.test(key)))throw Error('Невалидна шифра');
+  const file=key==='manifest'?'manifest':key.slice(0,2).padEnd(2,'0');
+  const response=await net.fetch('https://raw.githubusercontent.com/Gjo4e/setec-tools/main/price-history/data/'+file+'.json',{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('Централна база: HTTP '+response.status);
+  const raw=await response.text();if(raw.length>16000000)throw Error('Преголема база');
+  const data=JSON.parse(raw);return key==='manifest'?data:(data[key]||[]);
+ });
  ipcMain.handle('prices:batch',(_e,offset)=>catalogTask(async()=>{if(!Number.isInteger(offset)||offset<0||offset>=1000)throw Error('Невалидна страница');const hits=await indexedSearch('','',100,offset,true);return {count:hits.length,rows:hits.map(h=>({code:String(h.external_id||''),price:Number(h.variants?.[0]?.calculated_price?.calculated_amount),source:'live',fetchedAt:new Date().toISOString()})).filter(p=>/^\d{1,20}$/.test(p.code)&&Number.isFinite(p.price)&&p.price>0)};}));
 
  ipcMain.handle('catalog:home',()=>catalogTask(()=>catalogProducts('https://www.setec.mk/',true)));

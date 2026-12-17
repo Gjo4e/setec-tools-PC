@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('setec', Object.freeze({
   aiConfigured:()=>ipcRenderer.invoke('ai:configured'),
   aiSave:key=>ipcRenderer.invoke('ai:save',key),
   aiRun:(mode,products)=>ipcRenderer.invoke('ai:run',mode,products),
+  priceCentral:key=>ipcRenderer.invoke('prices:central',key),
   priceBatch:offset=>ipcRenderer.invoke('prices:batch',offset),
   catalogHome:()=>ipcRenderer.invoke('catalog:home'),
   catalogCategories:()=>ipcRenderer.invoke('catalog:categories'),
