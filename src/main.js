@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
-const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', searchKey: '', months: 24, interestPct: 0 };
+const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0 };
 function settingsFile() {return path.join(app.getPath('userData'), 'settings.json');}
 function loadSettings() {try {const saved=JSON.parse(fs.readFileSync(settingsFile(),'utf8'));return {...DEFAULT_SETTINGS,months:saved.months??24,interestPct:saved.interestPct??0};}catch{return {...DEFAULT_SETTINGS};}}
 function validTemplate(value) {
@@ -15,12 +15,6 @@ function validTemplate(value) {
 }
 function cleanSettings(incoming) {
   const s = {...loadSettings()};
-  for (const k of []) {
-    if (typeof incoming[k] === 'string') {
-      const v = incoming[k].trim(); if (!validTemplate(v)) throw new Error('Дозволени се само HTTPS адреси на setec.mk.');
-      s[k] = v;
-    }
-  }
   // No search key is required. The application uses Setec's public search page.
   for (const k of ['months', 'interestPct']) if (Number.isFinite(Number(incoming[k]))) s[k] = Number(incoming[k]);
   if (!Number.isInteger(s.months) || s.months < 1 || s.months > 120) throw new Error('Број на рати: од 1 до 120.');
@@ -132,11 +126,6 @@ async function detailFor(hit,s) {
   if(!hit.handle)throw new Error('Недостасува handle за производот.');
   return parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''}));
 }
-function findProducts(raw) {
-  if (Array.isArray(raw)) return raw;
-  for (const v of [raw.products,raw.data?.products,raw.results,raw.data?.results,raw.hits]) if (Array.isArray(v)) return v;
-  return [raw];
-}
 function createWindow() {
   win = new BrowserWindow({width:1480,height:920,minWidth:1030,minHeight:690,backgroundColor:'#080f1f',title:'Setec Tools — Windows',
     webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
@@ -166,11 +155,7 @@ app.whenReady().then(()=>{
       if (product.code !== q) throw new Error('Пронајден е друг производ.');return [product];
     }
     return searchLive(q,s);
-    /* Legacy custom search endpoint disabled; browser page is authoritative. */
-    /*
-    const raw=await fetchJson(s.searchEndpoint,{query:q,code:q,handle:q});
-    const results=findProducts(raw).slice(0,70);
-    return results.map(p=>{try{return parseProduct(p);}catch{return null;}}).filter(Boolean);*/
+
   });
   ipcMain.handle('external:open', (_e, url) => {const parsed = new URL(String(url)); if(parsed.protocol !== 'https:' || !SETEC_ORIGINS.has(parsed.hostname)) throw new Error('Недозволена врска.');return shell.openExternal(parsed.toString());});
   createWindow(); app.on('activate',()=>{if (BrowserWindow.getAllWindows().length===0) createWindow();});
