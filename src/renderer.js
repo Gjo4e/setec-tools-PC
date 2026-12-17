@@ -51,5 +51,5 @@ function setInstallments(){ }
 function applyPreferences(){const s=state.settings;$('#saveHistory').checked=s.saveHistory!==false;$('#stockWarning').checked=s.stockWarning!==false;$('#autoUpdate').checked=s.autoUpdate!==false;document.documentElement.dataset.theme='dark';document.documentElement.dataset.warning=s.stockWarning===false?'off':'on';}
 $('#eraseHistory').onclick=()=>{state.recent=[];save();recents();toast('Историјата е избришана.');};$('#checkUpdate').onclick=()=>window.setec.checkUpdate();$('#installUpdate').onclick=()=>window.setec.installUpdate();window.setec.onUpdate(s=>{$('#updateStatus').textContent=s.message;$('#installUpdate').hidden=!s.ready;});window.setec.version().then(v=>{all('.app-version').forEach(e=>e.textContent=v);});
 
-function stockClass(q){return q===1?'low':q===2?'medium':q>2?'high':'zero';}
+function stockClass(q){return q===0?'low':q===1?'medium':q>=2?'high':'zero';}
 function formatDescription(s){if(!s)return 'Нема достапен оригинален опис.';return String(s).split(/\n+|,\s+(?=[^,]{3,})/).map(x=>x.trim()).filter(Boolean).map(x=>'<div class="description-line">'+htmlEscape(x)+'</div>').join('');}
