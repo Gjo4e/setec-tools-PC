@@ -49,8 +49,12 @@ function parseProduct(input) {
   const club = p.price_lists?.find(row=>row.price_list?.role === 'club')?.prices?.amount;
   const levels = variants.flatMap(v => (v.inventory || []).flatMap(i => i.location_levels || []));
   const stock = levels.flatMap(level => {
-    const channels = (level.stock_locations || []).flatMap(loc => loc.sales_channels || []);
-    return channels.map(channel => ({name:String(channel.name || 'Непозната локација'), quantity: level.available_quantity==null||!Number.isFinite(Number(level.available_quantity))?null:Number(level.available_quantity)}));
+    const locations=Array.isArray(level.stock_locations)?level.stock_locations:(level.stock_locations?[level.stock_locations]:[]);
+    return locations.flatMap(loc=>{
+      const names=[...new Set((loc.sales_channels||[]).map(c=>String(c.name||'').trim()).filter(Boolean))];
+      const name=String(loc.name||'').trim()|| (names.length===1?names[0]:'');
+      return name?[{name,quantity:level.available_quantity==null||!Number.isFinite(Number(level.available_quantity))?null:Number(level.available_quantity)}]:[];
+    });
   });
   const byName = new Map();
   for (const x of stock) byName.set(x.name, x.quantity===null||byName.get(x.name)===null?null:(byName.get(x.name)||0)+x.quantity);
@@ -149,7 +153,7 @@ async function indexedSearch(q='',category='',limit=60,offset=0,compact=false){
  if(!response.ok){if(response.status===401||response.status===403)searchAuthorization='';throw Error('Search HTTP '+response.status);}
  const raw=await response.json();if(!Array.isArray(raw.hits))throw Error('Invalid search response');return raw.hits;
 }
-function indexedProduct(hit){const p=parseProduct(hit);p.category=hit.product_categories?.at(-1)?.name||p.category;p.brand=hit.brand_name||p.brand;if(Number.isFinite(hit.total_web_quantity)){p.stockKnown=true;p.stock=[{name:'Вкупна веб-залиха',quantity:hit.total_web_quantity}];}return p;}
+function indexedProduct(hit){const p=parseProduct(hit);p.category=hit.product_categories?.at(-1)?.name||p.category;p.brand=hit.brand_name||p.brand;if(Number.isFinite(hit.total_web_quantity)){p.webQuantity=hit.total_web_quantity;}return p;}
 let catalogWindow,catalogQueue=Promise.resolve(),catalogCache=new Map();
 function catalogTask(task){const result=catalogQueue.then(task,task);catalogQueue=result.catch(()=>{});return result;}
 async function catalogPage(url){
