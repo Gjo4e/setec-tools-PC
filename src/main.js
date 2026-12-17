@@ -4,9 +4,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
-const DEFAULT_SETTINGS = { detailEndpoint: '', searchEndpoint: '', months: 24, interestPct: 0 };
+const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0 };
 function settingsFile() {return path.join(app.getPath('userData'), 'settings.json');}
-function loadSettings() {try {return {...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))};} catch {return {...DEFAULT_SETTINGS};}}
+function loadSettings() {try {const s = {...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))}; if (!s.detailEndpoint) s.detailEndpoint = DEFAULT_SETTINGS.detailEndpoint; return s;} catch {return {...DEFAULT_SETTINGS};}}
 function validTemplate(value) {
   if (!value) return true;
   try {const u = new URL(value.replaceAll('{handle}', 'demo').replaceAll('{query}', 'demo').replaceAll('{code}', '12345'));
