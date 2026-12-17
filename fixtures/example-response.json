@@ -1,0 +1,658 @@
+{
+    "product": {
+        "id": "prod_01JXZ53K3WYA64M21A8N59671Q",
+        "handle": "laptop-lenovo-ideapad-3-15arp10-gray",
+        "title": "Лаптоп LENOVO  IdeaPad 3 15ARP10 ( GRAY )",
+        "description": "Лаптоп LENOVO  IdeaPad 3 15ARP10 ( GRAY ), - Процесор AMD Ryzen™ 7 7735HS (16M Cache, Up to 4.7GHz ), Integrated AMD Radeon™ 680M Graphics, Рам 16GB DDR5 4800MHz, Диск  512GB SSD M.2,  HD 720p with Privacy Shutter камера, 2 x Stereo Speakers with Dolby Audio, Bluetooth® 5.0 Combo with WiFi Card, Ports: 2 x USB 3.2, 1 x USB 3.2 Type-C, 3.5 mm Combo Audio Jack, 1 x HDMI, 4-in-1 Card Reader, 15.3\" WUXGA (1920x1200) IPS 300nits Anti-glare 45% NTSC, 60Hz, P/N: 83K700BRRM ",
+        "thumbnail": "https://setec-pos-web.fra1.cdn.digitaloceanspaces.com/63131-01M83WWHV25TZP7408ZM5Z1QT4.jpg",
+        "external_id": "63131",
+        "images": [
+            {
+                "url": "https://setec-pos-web.fra1.cdn.digitaloceanspaces.com/63131-01M83WWHV25TZP7408ZM5Z1QT4.jpg"
+            }
+        ],
+        "categories": [
+            {
+                "id": "pcat_01JFZ1W12TW7JEN39HJWMT3DCQ",
+                "name": "Преносни Компјутери и Таблети",
+                "handle": "prenosni-20komp-d1-98uteri-20i-20tableti-2"
+            },
+            {
+                "id": "pcat_01JFZ1W5Q38VHNF746YGVYZ0PM",
+                "name": "Преносни Компјутери",
+                "handle": "prenosni-20komp-d1-98uteri-3"
+            }
+        ],
+        "tags": [
+            {
+                "id": "ptag_01KTBM5P6870JYTMD4NK97C4NS",
+                "value": "produkt od katalog sd juni 2026"
+            },
+            {
+                "id": "ptag_01K9CW910CV081FEG6EYYJK0TS",
+                "value": "vaucheri_studentski_2025"
+            },
+            {
+                "id": "ptag_01KA1A5TMR2PD1FPRZ7BP87ZEQ",
+                "value": "black_madness_badgecatch"
+            },
+            {
+                "id": "ptag_01KC8XBH5ERFFR6HBE7SVYQ75E",
+                "value": "podarok_torbaa"
+            },
+            {
+                "id": "ptag_01KGF0Y6G39XP9EE444NAPBDGA",
+                "value": "24rati0kamata_it_february_2026"
+            },
+            {
+                "id": "ptag_01M3XZTPS5V0JMX9V3G9R886GC",
+                "value": "Podarok Meetion Gaming Mouse"
+            }
+        ],
+        "attributes": [
+            {
+                "name": "Тип на Диск",
+                "value": "SSD"
+            },
+            {
+                "name": "Големина на диск",
+                "value": "512GB"
+            },
+            {
+                "name": "Резолуција",
+                "value": "FHD"
+            },
+            {
+                "name": "Процесор",
+                "value": "Ryzen 7"
+            },
+            {
+                "name": "Тип на Лаптоп",
+                "value": "Home"
+            },
+            {
+                "name": "Графичка Картичка",
+                "value": "AMD Radeon"
+            },
+            {
+                "name": "Големина на екран",
+                "value": "15.6\""
+            },
+            {
+                "name": "РАМ Меморија",
+                "value": "16GB"
+            },
+            {
+                "name": "Бренд",
+                "value": "00128"
+            },
+            {
+                "name": "Бренд",
+                "value": "Lenovo"
+            },
+            {
+                "name": "Оперативен систем",
+                "value": ""
+            },
+            {
+                "name": "Видео Меморија",
+                "value": ""
+            },
+            {
+                "name": "Меморија",
+                "value": "16GB"
+            }
+        ],
+        "product_extra_details": {
+            "name": "Лаптоп LENOVO  IdeaPad 3 15ARP10 ( GRAY )",
+            "output_warranty": 24,
+            "manufacturer": {
+                "name": "Lenovo"
+            }
+        },
+        "price_lists": [
+            {
+                "price_list": {
+                    "title": "Web Prices",
+                    "status": "active",
+                    "role": "club",
+                    "starts_at": null,
+                    "ends_at": null
+                },
+                "prices": {
+                    "amount": 33949
+                }
+            }
+        ],
+        "variants": [
+            {
+                "id": "variant_01JXZ53K5EJYBC8CESM9F2SB5X",
+                "discount_percentage": 13,
+                "is_web_available": true,
+                "total_web_quantity": 1,
+                "calculated_price": {
+                    "calculated_amount": 33949,
+                    "original_amount": 38999
+                },
+                "inventory": [
+                    {
+                        "weight": 0,
+                        "length": 0,
+                        "width": 0,
+                        "height": 0,
+                        "location_levels": [
+                            {
+                                "available_quantity": 1,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DHSF4DAHTSBSJGXJH1SV",
+                                                "name": "СЕТЕК Кавадарци"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DPF9PEWG3X66488BVX6Y",
+                                                "name": "СЕТЕК Неготино"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DP1N11S29ZNT02K895SE",
+                                                "name": "СЕТЕК OUTLET"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DG442ANXMC91CB89M1DM",
+                                                "name": "СЕТЕК Струга"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DGTY6J9F6J9SHGQM307C",
+                                                "name": "СЕТЕК Охрид"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DK6WNSQBKX920S9NC0AQ",
+                                                "name": "СЕТЕК Кичево"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DNTXRWFB7KAVHXS7BGDQ",
+                                                "name": "СЕТЕК Делчево"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DKEPK6TMHZ5H36TNRV5B",
+                                                "name": "СЕТЕК Гевгелија"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DPNY67411EH15RBK827Z",
+                                                "name": "СЕТЕК Драчево"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DJ10WG4FCP85DNV2QYP7",
+                                                "name": "СЕТЕК Велес"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DMGS9MV0SZSDC3FM0M8N",
+                                                "name": "СЕТЕК Охрид 2"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DM9SARWHJT1DABPJ5V1Y",
+                                                "name": "СЕТЕК Штип 2"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DH1H8W0CCMETRFZDBC3N",
+                                                "name": "СЕТЕК Куманово"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DFDJ48NC1M9YTTTYHT21",
+                                                "name": "СЕТЕК ГТЦ"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DH91S86G5H2DY2MKD9K0",
+                                                "name": "СЕТЕК Гостивар"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DNCKXYCRCDD9GHCGFPT3",
+                                                "name": "СЕТЕК Дебар"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DGB5NY30FNM06HMA0ZVS",
+                                                "name": "СЕТЕК Струмица"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DM36JQPVN0Y0F7JM4XZF",
+                                                "name": "СЕТЕК Свети Николе"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JW7368DC31SSTMGM8E8GVETX",
+                                                "name": "СЕТЕК Струмица 2"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DGJXJHXF86G58XQ23WKG",
+                                                "name": "СЕТЕК Стадион"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DEWP5Y8WDTK8ZWPR1H71",
+                                                "name": "СЕТЕК Рузвелтова"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DK0MWG93QE19E83P2ZV7",
+                                                "name": "СЕТЕК Чаир"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DN5D5Y4SZBY0VG4CWESB",
+                                                "name": "СЕТЕК Сити мол"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DMQK04MBKWTPESS8KMHY",
+                                                "name": "СЕТЕК Ресен"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DHHRY13CT1D47M6TP7T3",
+                                                "name": "СЕТЕК Кочани"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JWCRVXX7SCWHABDNAX5W44KA",
+                                                "name": "СЕТЕК Куманово 2"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DP8NA6ZE5Z7VBCSG8FE8",
+                                                "name": "СЕТЕК Дајмонд Мол"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DMYH4Z76ME9VRSJYN077",
+                                                "name": "СЕТЕК Крива Паланка"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DFMGDGBX3AQT73B2SG3A",
+                                                "name": "СЕТЕК Тетово"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JWCRVWWP6A93K03QN7QPBBT9",
+                                                "name": "СЕТЕК Битола 2"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DT8QXQHCVAG3N3Z5G8TZ",
+                                                "name": "Главен Магацин"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DFVVXGF2Q14EZHY243X9",
+                                                "name": "СЕТЕК Битола"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01KCRCRK6H6AV1K9VRKHJKN1BC",
+                                                "name": "СЕТЕК Годи"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DKVX1Y94E66NNZT97SJN",
+                                                "name": "СЕТЕК Радовиш"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DJDBJ54T1EE1BFQJAX2T",
+                                                "name": "СЕТЕК Web"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DJTCJQPAFQ60AB6EGSC9",
+                                                "name": "СЕТЕК Прилеп"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DJKSGJVQDCYP8BQD5VST",
+                                                "name": "СЕТЕК Аеродром"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DKNCBV61XTHR4C9K1T5J",
+                                                "name": "СЕТЕК Ѓорче Петров"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "available_quantity": 0,
+                                "stock_locations": [
+                                    {
+                                        "sales_channels": [
+                                            {
+                                                "id": "sc_01JFZ1DF5ZWVYBHAHS6H434EM8",
+                                                "name": "СЕТЕК ГТЦ ИТ"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "icecat": null
+    }
+}
