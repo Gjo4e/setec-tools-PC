@@ -157,12 +157,21 @@ async function catalogPage(url){
  const wc=catalogWindow.webContents;await Promise.race([wc.loadURL(url),new Promise((_,reject)=>setTimeout(()=>reject(Error('Setec каталогот не одговори.')),12000))]);return wc;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const productLinks=()=>Array.from(new Set([...document.querySelectorAll('a[href*="/products/"]')].map(a=>a.href))).map(href=>{try{const u=new URL(href);return ['setec.mk','www.setec.mk'].includes(u.hostname)?u.pathname.split('/').filter(Boolean).pop():null;}catch{return null;}}).filter(Boolean);
+const productLinks=(excludeRelated=false)=>{
+ const anchors=[...document.querySelectorAll('a[href*="/products/"]')];
+ const related=/слични\s+производи|поврзани\s+производи|препорачани\s+производи|similar\s+products|related\s+products/i;
+ const headings=[...document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,span,div')].filter(e=>e.children.length===0&&related.test((e.textContent||'').trim())&&(e.textContent||'').trim().length<90);
+ const excluded=new Set();
+ if(excludeRelated)for(const heading of headings){
+   for(const anchor of anchors)if(heading.compareDocumentPosition(anchor)&Node.DOCUMENT_POSITION_FOLLOWING)excluded.add(anchor);
+ }
+ return [...new Set(anchors.filter(a=>!excluded.has(a)).map(a=>a.href))].map(href=>{try{const u=new URL(href);return ['setec.mk','www.setec.mk'].includes(u.hostname)?u.pathname.split('/').filter(Boolean).pop():null;}catch{return null;}}).filter(Boolean);
+};
 async function catalogProducts(url,home=false){
  const cached=catalogCache.get(url);if(cached&&Date.now()-cached.time<120000)return cached.data;
  if(!home&&new URL(url).pathname.startsWith('/category/')){try{const slug=decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop());const data=[];for(let offset=0;offset<600;offset+=60){const hits=await indexedSearch('',slug,60,offset);data.push(...hits.map(indexedProduct));if(hits.length<60)break;}if(data.length){catalogCache.set(url,{time:Date.now(),data});return data;}}catch{}}
  const wc=await catalogPage(url);let handles=[];
- for(let i=0;i<12;i++){handles=await wc.executeJavaScript('('+productLinks.toString()+')()');if(handles.length)break;await wait(300);}
+ for(let i=0;i<12;i++){handles=await wc.executeJavaScript('('+productLinks.toString()+')('+(!home)+')');if(handles.length){await wait(700);handles=await wc.executeJavaScript('('+productLinks.toString()+')('+(!home)+')');break;}await wait(300);}
  if(home){const labels=await wc.executeJavaScript(`[...document.querySelectorAll('button')].filter(b=>b.closest('section')?.innerText.includes('Сетек препорачува')).map(b=>b.innerText.trim()).filter(Boolean).slice(0,8)`);for(const label of labels){await wc.executeJavaScript(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()===${JSON.stringify(label)})?.click()`);await wait(350);handles.push(...await wc.executeJavaScript('('+productLinks.toString()+')()'));}}
  const unique=[...new Set(handles)].slice(0,home?48:60),data=[];for(let i=0;i<unique.length;i+=8){const results=await Promise.allSettled(unique.slice(i,i+8).map(handle=>detailFor({handle},loadSettings()).then(remember)));for(const v of results)if(v.status==='fulfilled')data.push(v.value);}
  if(data.length)catalogCache.set(url,{time:Date.now(),data});return data;
