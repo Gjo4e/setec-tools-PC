@@ -48,10 +48,10 @@ function parseProduct(input) {
   const levels = variants.flatMap(v => (v.inventory || []).flatMap(i => i.location_levels || []));
   const stock = levels.flatMap(level => {
     const channels = (level.stock_locations || []).flatMap(loc => loc.sales_channels || []);
-    return channels.map(channel => ({name:String(channel.name || 'Непозната локација'), quantity: Number(level.available_quantity) || 0}));
+    return channels.map(channel => ({name:String(channel.name || 'Непозната локација'), quantity: level.available_quantity==null||!Number.isFinite(Number(level.available_quantity))?null:Number(level.available_quantity)}));
   });
   const byName = new Map();
-  for (const x of stock) byName.set(x.name, (byName.get(x.name) || 0) + x.quantity);
+  for (const x of stock) byName.set(x.name, x.quantity===null||byName.get(x.name)===null?null:(byName.get(x.name)||0)+x.quantity);
   return {
     id: String(p.id || p.external_id || p.handle || ''), code: String(p.external_id || ''),
     title: String(p.title || p.name), handle: String(p.handle || ''),
@@ -59,10 +59,11 @@ function parseProduct(input) {
     image: [p.thumbnail, ...(p.images || []).map(i=>i.url)].find(v => typeof v === 'string' && /^https:\/\//.test(v)) || '',
     category: String(p.categories?.at(-1)?.name || ''), brand: String(p.product_extra_details?.manufacturer?.name || ''),
     warrantyMonths: p.product_extra_details?.output_warranty ?? null,
+    clubPrice: club == null ? null : Number(club),
     price: Number(club ?? prices.calculated_amount ?? p.price ?? 0),
     regularPrice: Number(prices.original_amount ?? club ?? p.price ?? 0),
     attributes: (p.attributes || []).filter(a=>a.name && a.value).map(a=>({name:String(a.name),value:String(a.value)})),
-    stock: [...byName].map(([name,quantity])=>({name,quantity})), stockKnown: levels.length > 0,
+    stock: [...byName].map(([name,quantity])=>({name,quantity})), stockKnown: stock.length > 0,
     fetchedAt: new Date().toISOString(), source: 'live'
   };
 }
@@ -86,7 +87,7 @@ async function searchMerchantPage(query) {
   const onFail=(_e,code,description,validated,isMain)=>{if(isMain)loadError=new Error('Setec страницата не се отвори: '+description);};
   contents.on('did-fail-load',onFail);
   try {
-    await contents.loadURL(url);
+    const loading=contents.loadURL(url).catch(e=>{loadError=e;});
     if(loadError)throw loadError;
     const script = `(()=>{let found=new Map();for(let a of document.querySelectorAll('a[href*="/products/"]')) {try {
       let u=new URL(a.getAttribute('href'),location.href);
@@ -99,12 +100,12 @@ async function searchMerchantPage(query) {
       if(found.size>=50)break;
     }catch(e){}}return [...found.values()]})()`;
     let hits=[];
-    for(let delay of [500,800,1100,1500,2200,3000,4000,5000]){
+    for(let delay of [200,250,350,500,700,1000,1500,2000,3000,5000]){
       await new Promise(resolve=>setTimeout(resolve,delay));
       if(contents.isDestroyed())throw new Error('Setec пребарувањето е прекинато.');
       try {
         const next=await contents.executeJavaScript(script,true);
-        if(Array.isArray(next)&&next.length){hits=next;break;}
+        if(Array.isArray(next)&&next.length&&contents.getURL()===url){hits=next;break;}
       }catch(err){if(delay===5000)throw err;}
     }
     if(/^\d{4,8}$/.test(query)) {
@@ -114,14 +115,16 @@ async function searchMerchantPage(query) {
     return hits;
   }finally{contents.removeListener('did-fail-load',onFail);}
 }
+const skuHandles=new Map();
 async function searchLive(q,s) {
-  const hits=await merchantSearch(q);
+  const cached=skuHandles.get(q);if(cached){try{const p=await detailFor({handle:cached},s);if(p.code===q)return [p];}catch{}skuHandles.delete(q);}const hits=await merchantSearch(q);
   if(!hits.length)return [];
   const limit=/^\d{4,8}$/.test(q)?Math.min(hits.length,25):Math.min(hits.length,30);
   const found=[];
+  hits.sort((a,b)=>Number(b.code===q)-Number(a.code===q));
   for(let i=0;i<limit;i+=5){
     const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s)));
-    for(const v of batch)if(v.status==='fulfilled'&&(!/^\d{4,8}$/.test(q)||v.value.code===q))found.push(v.value);
+    for(const v of batch)if(v.status==='fulfilled'&&(!/^\d{4,8}$/.test(q)||v.value.code===q)){found.push(v.value);if(v.value.code)skuHandles.set(v.value.code,v.value.handle);if(/^\d{4,8}$/.test(q))return [v.value];}
   }
   return /^\d{4,8}$/.test(q)?found.slice(0,1):found;
 }
@@ -136,7 +139,7 @@ async function enrichProduct(product){
 }
 async function detailFor(hit,s) {
   if(!hit.handle)throw new Error('Недостасува handle за производот.');
-  return enrichProduct(parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''})));
+  const p=parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''}));return p.description.length>80?p:enrichProduct(p);
 }
 function createWindow() {
   win = new BrowserWindow({width:1480,height:920,minWidth:1030,minHeight:690,backgroundColor:'#080f1f',title:'Setec Tools — Windows',
