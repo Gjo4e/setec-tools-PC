@@ -10,5 +10,8 @@ contextBridge.exposeInMainWorld('setec', Object.freeze({
   checkUpdate:()=>ipcRenderer.invoke('update:check'),
   installUpdate:()=>ipcRenderer.invoke('update:install'),
   onUpdate:callback=>ipcRenderer.on('update:status',(_e,data)=>callback(data)),
+  aiConfigured:()=>ipcRenderer.invoke('ai:configured'),
+  aiSave:key=>ipcRenderer.invoke('ai:save',key),
+  aiRun:(mode,products)=>ipcRenderer.invoke('ai:run',mode,products),
   openSite: url => ipcRenderer.invoke('external:open',url)
 }));
