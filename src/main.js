@@ -2,6 +2,8 @@
 const {app, BrowserWindow, ipcMain, dialog, shell, net} = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+// Chromium HTTP/2 transport can fail on some GitHub/CDN connections.
+app.commandLine.appendSwitch('disable-http2');
 let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
 const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0, theme:'dark', saveHistory:true, location:'Годи', stockWarning:true, autoUpdate:true };
@@ -174,7 +176,7 @@ app.whenReady().then(()=>{
   });
   ipcMain.handle('external:open', (_e, url) => {const parsed = new URL(String(url)); if(parsed.protocol !== 'https:' || !SETEC_ORIGINS.has(parsed.hostname)) throw new Error('Недозволена врска.');return shell.openExternal(parsed.toString());});
   const {autoUpdater}=require('electron-updater');
-  autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;
+  autoUpdater.disableDifferentialDownload=true;autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;
   let updateReady=false;
   const notify=(message,ready=false)=>{if(win&&!win.isDestroyed())win.webContents.send('update:status',{message,ready});};
   autoUpdater.on('update-available',info=>{notify('Достапна верзија '+info.version+' · се презема...');autoUpdater.downloadUpdate().catch(e=>notify(e.message));});
@@ -182,7 +184,7 @@ app.whenReady().then(()=>{
   autoUpdater.on('download-progress',p=>notify('Преземање: '+Math.round(p.percent)+'%'));
   autoUpdater.on('update-downloaded',()=>{updateReady=true;notify('Ажурирањето е преземено.',true);});
   autoUpdater.on('error',e=>notify('Ажурирање: '+e.message));
-  const check=async()=>{if(!app.isPackaged||process.env.PORTABLE_EXECUTABLE_FILE){notify('За автоматско ажурирање користи ја Setup верзијата.');return;}notify('Проверка за нова верзија...');try{await autoUpdater.checkForUpdates();}catch(e){notify(e.message);}};
+  const check=async()=>{if(!app.isPackaged||process.env.PORTABLE_EXECUTABLE_FILE){notify('За автоматско ажурирање користи ја Setup верзијата.');return;}notify('Проверка за нова верзија...');try{await autoUpdater.checkForUpdates();}catch(e){notify('Проверката не успеа: '+e.message+' · Пробај повторно или преземи Setup од GitHub Releases.');}};
   ipcMain.handle('update:check',check);
   ipcMain.handle('update:install',()=>{if(updateReady)autoUpdater.quitAndInstall(false,true);});
   ipcMain.handle('app:version',()=>app.getVersion());
