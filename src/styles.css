@@ -6,3 +6,5 @@
 .official-description{display:block}.description-line{margin:5px 0;max-width:none}.compare-slot img{width:100%;height:190px;object-fit:contain;background:#fff;border-radius:10px}.compare-wide{grid-column:1/-1}.compare-table{margin:16px 0}.compare-row{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;border-bottom:1px solid #26364b}.compare-row span{padding:12px;overflow-wrap:anywhere}.compare-row.different{background:#152940}.compare-row span:first-child{color:#a8bfd8;font-weight:600}.compare-descriptions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.ai-output{white-space:pre-wrap;line-height:1.8;background:#10263e;border:1px solid #345b85;border-radius:12px;padding:20px;margin:14px 0}.ai-output[hidden]{display:none}
 
 .category-group{margin:10px 0}.category-group summary{cursor:pointer;font-weight:700;padding:8px}.category-links{display:flex;flex-wrap:wrap;gap:8px;padding:12px}.category-links button{text-align:left}
+
+.pc-check{padding:10px;margin:6px 0;border-radius:8px;background:#17283c}.pc-bad{color:#ff9191}.pc-ok{color:#86efac}.pc-unknown{color:#facc75}.pc-part button{margin:3px}.pc-check:last-child{margin-bottom:16px}
