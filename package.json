@@ -1,0 +1,26 @@
+{
+  "name": "setec-tools-windows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial Setec Tools desktop app for Windows",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.7.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "mk.gjo4e.setectools.windows",
+    "productName": "Setec Tools",
+    "asar": true,
+    "files": ["src/**/*", "fixtures/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis", "portable"], "artifactName": "Setec-Tools-${version}-${arch}-${target}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "publish": null
+  }
+}
