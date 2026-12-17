@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
-const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0 };
+const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', searchKey: '', months: 24, interestPct: 0 };
 function settingsFile() {return path.join(app.getPath('userData'), 'settings.json');}
 function loadSettings() {try {const s = {...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))}; if (!s.detailEndpoint) s.detailEndpoint = DEFAULT_SETTINGS.detailEndpoint; return s;} catch {return {...DEFAULT_SETTINGS};}}
 function validTemplate(value) {
@@ -21,6 +21,7 @@ function cleanSettings(incoming) {
       s[k] = v;
     }
   }
+  if (typeof incoming.searchKey === 'string') s.searchKey = incoming.searchKey.trim();
   for (const k of ['months', 'interestPct']) if (Number.isFinite(Number(incoming[k]))) s[k] = Number(incoming[k]);
   if (!Number.isInteger(s.months) || s.months < 1 || s.months > 120) throw new Error('Број на рати: од 1 до 120.');
   if (s.interestPct < 0 || s.interestPct > 100) throw new Error('Камата: од 0 до 100%.');
@@ -68,6 +69,19 @@ function parseProduct(input) {
     fetchedAt: new Date().toISOString(), source: 'live'
   };
 }
+async function searchLive(q,s) {
+  if (!s.searchKey) throw new Error('Внеси го Meilisearch search клучот во Поставки.');
+  const response=await net.fetch('https://search.sp.solslab.dev/indexes/products/search',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+s.searchKey,Origin:'https://www.setec.mk',Referer:'https://www.setec.mk/'},body:JSON.stringify({q,limit:30,offset:0,filter:"status = 'published' AND is_web_active = 'true'",matchingStrategy:'all'}),signal:AbortSignal.timeout(18000)});
+  if(!response.ok) throw new Error('Search HTTP '+response.status);
+  const raw=await response.json();
+  let hits=findProducts(raw);
+  if(/^\d{4,8}$/.test(q)) hits=hits.filter(p=>String(p.external_id||p.code||p.sku||'')===q || (p.variants||[]).some(v=>String(v.sku||'')===q));
+  return hits;
+}
+async function detailFor(hit,s) {
+  if(!hit.handle) throw new Error('Недостасува handle за производот.');
+  return parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.external_id||'',query:''}));
+}
 function findProducts(raw) {
   if (Array.isArray(raw)) return raw;
   for (const v of [raw.products,raw.data?.products,raw.results,raw.data?.results,raw.hits]) if (Array.isArray(v)) return v;
@@ -88,6 +102,7 @@ app.whenReady().then(()=>{
     const code=String(input?.code || '').trim();const handle=String(input?.handle || '').trim();
     if (code.length > 120 || handle.length > 200) throw new Error('Пребарувањето е предолго.');
     const s=loadSettings();if (!s.detailEndpoint) throw new Error('За читање во живо постави Detail Request URL во Поставки (од Network → Fetch/XHR).');
+    if (!handle && code && !s.detailEndpoint.includes('{code}')) {const hits=await searchLive(code,s); if(hits.length!==1) throw new Error('Не е пронајден единствен производ за шифрата.'); return detailFor(hits[0],s);}
     const response = await fetchJson(s.detailEndpoint,{code,handle:handle || code,query:code});
     const product=parseProduct(response);
     if (code && product.code && /^\d+$/.test(code) && product.code !== code) throw new Error('Одговорот е за друга шифра ('+product.code+'). Провери го URL шаблонот.');
@@ -100,7 +115,7 @@ app.whenReady().then(()=>{
       const product=parseProduct(await fetchJson(s.detailEndpoint,{code:q,handle:q,query:q}));
       if (product.code !== q) throw new Error('Пронајден е друг производ.');return [product];
     }
-    if (!s.searchEndpoint) throw new Error('За пребарување постави Search Request URL во Поставки (Network → Fetch/XHR).');
+    if (!s.searchEndpoint) {const hits=await searchLive(q,s); const out=[]; for(let i=0;i<hits.length;i+=5){const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s))); for(const x of batch) if(x.status==='fulfilled') out.push(x.value); } if(hits.length&&!out.length) throw new Error('Не може да се прочитаат деталите од Setec.'); return out;}
     const raw=await fetchJson(s.searchEndpoint,{query:q,code:q,handle:q});
     const results=findProducts(raw).slice(0,70);
     return results.map(p=>{try{return parseProduct(p);}catch{return null;}}).filter(Boolean);
