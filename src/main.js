@@ -4,9 +4,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
-const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0 };
+const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', months: 24, interestPct: 0, theme:'dark', saveHistory:true, location:'Годи', stockWarning:true, autoUpdate:true };
 function settingsFile() {return path.join(app.getPath('userData'), 'settings.json');}
-function loadSettings() {try {const saved=JSON.parse(fs.readFileSync(settingsFile(),'utf8'));return {...DEFAULT_SETTINGS,months:saved.months??24,interestPct:saved.interestPct??0};}catch{return {...DEFAULT_SETTINGS};}}
+function loadSettings() {try {const saved=JSON.parse(fs.readFileSync(settingsFile(),'utf8'));return {...DEFAULT_SETTINGS,...Object.fromEntries(Object.keys(DEFAULT_SETTINGS).filter(k=>!['detailEndpoint','searchEndpoint'].includes(k)&&saved[k]!==undefined).map(k=>[k,saved[k]]))};}catch{return {...DEFAULT_SETTINGS};}}
 function validTemplate(value) {
   if (!value) return true;
   try {const u = new URL(value.replaceAll('{handle}', 'demo').replaceAll('{query}', 'demo').replaceAll('{code}', '12345'));
@@ -19,6 +19,9 @@ function cleanSettings(incoming) {
   for (const k of ['months', 'interestPct']) if (Number.isFinite(Number(incoming[k]))) s[k] = Number(incoming[k]);
   if (!Number.isInteger(s.months) || s.months < 1 || s.months > 120) throw new Error('Број на рати: од 1 до 120.');
   if (s.interestPct < 0 || s.interestPct > 100) throw new Error('Камата: од 0 до 100%.');
+  if(['dark','light','system'].includes(incoming.theme))s.theme=incoming.theme;
+  for(const k of ['saveHistory','stockWarning','autoUpdate'])if(typeof incoming[k]==='boolean')s[k]=incoming[k];
+  if(typeof incoming.location==='string')s.location=incoming.location.slice(0,100);
   return s;
 }
 function getSample() {return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'example-response.json'), 'utf8'));}
@@ -52,7 +55,7 @@ function parseProduct(input) {
   return {
     id: String(p.id || p.external_id || p.handle || ''), code: String(p.external_id || ''),
     title: String(p.title || p.name), handle: String(p.handle || ''),
-    description: String(p.description || ''),
+    description: plainDescription(p.description || p.product_extra_details?.description || ''),
     image: [p.thumbnail, ...(p.images || []).map(i=>i.url)].find(v => typeof v === 'string' && /^https:\/\//.test(v)) || '',
     category: String(p.categories?.at(-1)?.name || ''), brand: String(p.product_extra_details?.manufacturer?.name || ''),
     warrantyMonths: p.product_extra_details?.output_warranty ?? null,
@@ -104,7 +107,7 @@ async function searchMerchantPage(query) {
         if(Array.isArray(next)&&next.length){hits=next;break;}
       }catch(err){if(delay===5000)throw err;}
     }
-    if(/^\\d{4,8}$/.test(query)) {
+    if(/^\d{4,8}$/.test(query)) {
       // An exact SKU can be verified only after loading the product's JSON details.
       return hits;
     }
@@ -114,17 +117,26 @@ async function searchMerchantPage(query) {
 async function searchLive(q,s) {
   const hits=await merchantSearch(q);
   if(!hits.length)return [];
-  const limit=/^\\d{4,8}$/.test(q)?Math.min(hits.length,25):Math.min(hits.length,30);
+  const limit=/^\d{4,8}$/.test(q)?Math.min(hits.length,25):Math.min(hits.length,30);
   const found=[];
   for(let i=0;i<limit;i+=5){
     const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s)));
-    for(const v of batch)if(v.status==='fulfilled'&&(!/^\\d{4,8}$/.test(q)||v.value.code===q))found.push(v.value);
+    for(const v of batch)if(v.status==='fulfilled'&&(!/^\d{4,8}$/.test(q)||v.value.code===q))found.push(v.value);
   }
-  return found;
+  return /^\d{4,8}$/.test(q)?found.slice(0,1):found;
+}
+function plainDescription(value){return typeof value==='string'?value.replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim():'';}
+async function enrichProduct(product){
+  try{
+    const raw=await fetchJson('https://www.setec.mk/api/medusa/product-content?medusaId={id}&locale=mk-MK',{id:product.id});
+    const candidates=[raw,raw.data,raw.content,raw.product_content,raw.data?.content].filter(Boolean);
+    for(const item of candidates){for(const k of ['description','long_description','specifications','body','content']){const v=plainDescription(item[k]);if(v.length>product.description.length)product.description=v;}}
+  }catch{}
+  return product;
 }
 async function detailFor(hit,s) {
   if(!hit.handle)throw new Error('Недостасува handle за производот.');
-  return parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''}));
+  return enrichProduct(parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''})));
 }
 function createWindow() {
   win = new BrowserWindow({width:1480,height:920,minWidth:1030,minHeight:690,backgroundColor:'#080f1f',title:'Setec Tools — Windows',
@@ -145,7 +157,7 @@ app.whenReady().then(()=>{
     const response = await fetchJson(s.detailEndpoint,{code,handle:handle || code,query:code});
     const product=parseProduct(response);
     if (code && product.code && /^\d+$/.test(code) && product.code !== code) throw new Error('Одговорот е за друга шифра ('+product.code+'). Провери го URL шаблонот.');
-    return product;
+    return enrichProduct(product);
   });
   ipcMain.handle('product:search',async (_e,query)=>{
     const q=String(query || '').trim();if (!q || q.length > 120) throw new Error('Внеси валиден назив или шифра.');
@@ -158,6 +170,19 @@ app.whenReady().then(()=>{
 
   });
   ipcMain.handle('external:open', (_e, url) => {const parsed = new URL(String(url)); if(parsed.protocol !== 'https:' || !SETEC_ORIGINS.has(parsed.hostname)) throw new Error('Недозволена врска.');return shell.openExternal(parsed.toString());});
-  createWindow(); app.on('activate',()=>{if (BrowserWindow.getAllWindows().length===0) createWindow();});
+  const {autoUpdater}=require('electron-updater');
+  autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;
+  let updateReady=false;
+  const notify=(message,ready=false)=>{if(win&&!win.isDestroyed())win.webContents.send('update:status',{message,ready});};
+  autoUpdater.on('update-available',info=>{notify('Достапна верзија '+info.version+' · се презема...');autoUpdater.downloadUpdate().catch(e=>notify(e.message));});
+  autoUpdater.on('update-not-available',()=>notify('Ја имаш најновата верзија.'));
+  autoUpdater.on('download-progress',p=>notify('Преземање: '+Math.round(p.percent)+'%'));
+  autoUpdater.on('update-downloaded',()=>{updateReady=true;notify('Ажурирањето е преземено.',true);});
+  autoUpdater.on('error',e=>notify('Ажурирање: '+e.message));
+  const check=async()=>{if(!app.isPackaged||process.env.PORTABLE_EXECUTABLE_FILE){notify('За автоматско ажурирање користи ја Setup верзијата.');return;}notify('Проверка за нова верзија...');try{await autoUpdater.checkForUpdates();}catch(e){notify(e.message);}};
+  ipcMain.handle('update:check',check);
+  ipcMain.handle('update:install',()=>{if(updateReady)autoUpdater.quitAndInstall(false,true);});
+  ipcMain.handle('app:version',()=>app.getVersion());
+  createWindow(); if(loadSettings().autoUpdate)setTimeout(check,3500); app.on('activate',()=>{if (BrowserWindow.getAllWindows().length===0) createWindow();});
 });
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});

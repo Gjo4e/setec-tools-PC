@@ -1,6 +1,6 @@
 {
   "name": "setec-tools-windows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Unofficial Setec Tools desktop app for Windows",
   "main": "src/main.js",
@@ -36,9 +36,18 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Setec-Tools-Setup-${version}-${arch}.${ext}"
     },
-    "publish": null,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Gjo4e",
+        "repo": "setec-tools-PC"
+      }
+    ],
     "portable": {
       "artifactName": "Setec-Tools-Portable-${version}-${arch}.${ext}"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   }
 }
