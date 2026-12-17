@@ -185,7 +185,7 @@ let aiBusy=false;
 async function gemini(mode,products){
  const key=aiKey();if(!key)throw Error('Внеси Gemini API клуч во Поставки.');
  if(aiBusy)throw Error('Веќе се обработува AI барање.');
- const model='gemini-2.5-flash-lite';
+ const model='gemini-3.5-flash-lite';
  const data=products.map(p=>({category:String(p.category||''),slot:String(p.slot||''),title:String(p.title||'').slice(0,300),code:String(p.code||''),price:p.price,description:String(p.description||'').slice(0,18000),attributes:Array.isArray(p.attributes)?p.attributes.slice(0,80):[]}));
  const cacheKey=require('node:crypto').createHash('sha256').update(JSON.stringify([model,mode,data])).digest('hex');
  let cache={};try{cache=JSON.parse(fs.readFileSync(aiCacheFile(),'utf8'));}catch{}
