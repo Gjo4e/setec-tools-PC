@@ -17,10 +17,28 @@
     "appId": "mk.gjo4e.setectools.windows",
     "productName": "Setec Tools",
     "asar": true,
-    "files": ["src/**/*", "fixtures/**/*", "package.json"],
-    "directories": { "output": "dist" },
-    "win": { "target": ["nsis", "portable"], "artifactName": "Setec-Tools-${version}-${arch}-${target}.${ext}" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "publish": null
+    "files": [
+      "src/**/*",
+      "fixtures/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Setec-Tools-Setup-${version}-${arch}.${ext}"
+    },
+    "publish": null,
+    "portable": {
+      "artifactName": "Setec-Tools-Portable-${version}-${arch}.${ext}"
+    }
   }
 }
