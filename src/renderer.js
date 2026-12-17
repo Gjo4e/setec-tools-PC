@@ -96,14 +96,14 @@ $('#pcAi').onclick=()=>{pcAiLast='';schedulePcAI();};
 
 const priceHistoryKey='setec-price-history-v1';
 let priceHistory={};try{priceHistory=JSON.parse(localStorage.getItem(priceHistoryKey)||'{}')||{};}catch{}
-let priceSelected='',priceBusy=false;
+let priceSelected='',priceBusy=false,priceResults=[],priceMeta=new Map(),priceSearchSeq=0;for(const [code,row] of Object.entries(priceHistory)){if(row.title)priceMeta.set(code,{title:row.title,image:row.image,code});delete row.title;delete row.handle;delete row.image;}
 function recordPrices(products){
  let changed=false;
  for(const p of products||[]){
   if(p.source!=='live'||!p.code||!Number.isFinite(p.price)||p.price<=0)continue;
   const stamp=Date.parse(p.fetchedAt);if(!Number.isFinite(stamp))continue;
   const code=String(p.code);if(!/^\d{1,20}$/.test(code))continue;
-  const row=priceHistory[code]||{points:[]};row.title=p.title;row.code=code;row.handle=p.handle;row.image=p.image;
+  const row=priceHistory[code]||{points:[]};row.code=code;if(p.title)priceMeta.set(code,{title:p.title,image:p.image,code});
   const last=row.points.at(-1);if(last&&stamp<=last.t)continue;
   const day=new Date(stamp).toLocaleDateString('sv-SE');
   if(last&&last.day===day&&last.price===p.price){last.t=stamp;}else row.points.push({t:stamp,day,price:p.price});
@@ -114,27 +114,27 @@ function recordPrices(products){
 function renderPriceHistory(){
  const rows=Object.values(priceHistory).filter(x=>x.points?.length);
  const q=$('#phFilter').value.toLowerCase(),days=Number($('#phPeriod').value);
- const filtered=rows.filter(x=>(x.title+' '+x.code).toLowerCase().includes(q)).sort((a,b)=>b.points.at(-1).t-a.points.at(-1).t);
+ const filtered=q?priceResults.map(code=>priceHistory[code]).filter(Boolean):[];
  const drops=rows.filter(x=>x.points.length>1&&x.points.at(-1).price<x.points.at(-2).price).length;
  const rises=rows.filter(x=>x.points.length>1&&x.points.at(-1).price>x.points.at(-2).price).length;
  $('#phStats').innerHTML=[['Следени производи',rows.length],['Последно поевтинување',drops],['Последно поскапување',rises]].map(([label,n])=>'<div class="panel ph-stat"><small>'+label+'</small><strong>'+n+'</strong></div>').join('');
- if(!priceSelected||!priceHistory[priceSelected])priceSelected=filtered[0]?.code||'';
- $('#phList').innerHTML=filtered.map(x=>{const a=x.points.at(-1),b=x.points.at(-2),d=b?a.price-b.price:0;return '<button class="ph-row '+(x.code===priceSelected?'ph-active':'')+'" data-ph-code="'+htmlEscape(x.code)+'"><span>'+htmlEscape(x.title)+'<small>'+htmlEscape(x.code)+'</small></span><span>'+money(a.price)+'<small class="'+(d<0?'ph-down':d>0?'ph-up':'')+'">'+(d? (d>0?'+':'')+money(d):'—')+'</small></span></button>';}).join('')||'<p class="muted">Нема производи. Пребарај или отвори категорија.</p>';
- const row=priceHistory[priceSelected];if(!row){$('#phDetail').innerHTML='<h2>Твојата историја почнува денес</h2><p>Цените се зачувуваат автоматски при вчитување производи.</p>';return;}
+ if(!filtered.some(x=>x.code===priceSelected))priceSelected=filtered[0]?.code||'';
+ $('#phList').innerHTML=filtered.map(x=>{const a=x.points.at(-1),b=x.points.at(-2),d=b?a.price-b.price:0;return '<button class="ph-row '+(x.code===priceSelected?'ph-active':'')+'" data-ph-code="'+htmlEscape(x.code)+'"><span>'+htmlEscape(priceMeta.get(x.code)?.title||x.code)+'<small>'+htmlEscape(x.code)+'</small></span><span>'+money(a.price)+'<small class="'+(d<0?'ph-down':d>0?'ph-up':'')+'">'+(d? (d>0?'+':'')+money(d):'—')+'</small></span></button>';}).join('')||'<p class="muted">Внеси име или шифра и притисни Enter за пребарување на Setec.</p>';
+ const row=priceHistory[priceSelected];if(!row){$('#phDetail').innerHTML='<h2>Избери производ</h2><p>Пребарај низ јавниот каталог за да ја видиш историјата.</p>';return;}
  const points=row.points.filter(x=>!days||x.t>=Date.now()-days*86400000),last=row.points.at(-1);
  const values=points.map(x=>x.price),lo=Math.min(...values),hi=Math.max(...values);
  const min=values.length?money(lo):'—',max=values.length?money(hi):'—';
  const coords=points.map((x,i)=>[40+(points.length===1?300:i*600/(points.length-1)),175-(x.price-lo)*140/(hi-lo||1)]);
  const line=coords.map(x=>x.join(',')).join(' ');
  const graph=points.length?'<svg class="ph-chart" viewBox="0 0 680 220" role="img" aria-label="Историја на цени"><path d="M40 35H640 M40 105H640 M40 175H640" stroke="currentColor" opacity=".15" fill="none"/>'+(points.length>1?'<polygon points="40,175 '+line+' 640,175" fill="#32bfa2" opacity=".12"/><polyline points="'+line+'" fill="none" stroke="#32bfa2" stroke-width="3" stroke-linejoin="round"/>':'')+coords.map((c,i)=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="4" fill="#32bfa2"><title>'+htmlEscape(new Date(points[i].t).toLocaleString('mk-MK')+' · '+money(points[i].price))+'</title></circle>').join('')+'<text x="40" y="210" fill="currentColor" font-size="12">'+htmlEscape(points[0].day)+'</text><text x="640" y="210" text-anchor="end" fill="currentColor" font-size="12">'+htmlEscape(points.at(-1).day)+'</text></svg>':'<p>Нема мерења во избраниот период.</p>';
- $('#phDetail').innerHTML='<div class="ph-product">'+img(row)+'<div><small>Шифра '+htmlEscape(row.code)+'</small><h2>'+htmlEscape(row.title)+'</h2><strong class="ph-current">'+money(last.price)+'</strong></div></div><div class="ph-metrics"><div><small>Најниска</small><strong class="ph-down">'+min+'</strong></div><div><small>Највисока</small><strong>'+max+'</strong></div><div><small>Мерења</small><strong>'+points.length+'</strong></div></div>'+graph+(points.length===1?'<p class="muted">Прво мерење — графиконот ќе расте со нови проверки.</p>':'')+'<h3>Последни мерења</h3>'+points.slice(-10).reverse().map(x=>'<div class="ph-log"><span>'+htmlEscape(new Date(x.t).toLocaleString('mk-MK'))+'</span><strong>'+money(x.price)+'</strong></div>').join('');
+ $('#phDetail').innerHTML='<div class="ph-product">'+img(priceMeta.get(row.code)||{})+'<div><small>Шифра '+htmlEscape(row.code)+'</small><h2>'+htmlEscape(row.title)+'</h2><strong class="ph-current">'+money(last.price)+'</strong></div></div><div class="ph-metrics"><div><small>Најниска</small><strong class="ph-down">'+min+'</strong></div><div><small>Највисока</small><strong>'+max+'</strong></div><div><small>Мерења</small><strong>'+points.length+'</strong></div></div>'+graph+(points.length===1?'<p class="muted">Прво мерење — графиконот ќе расте со нови проверки.</p>':'')+'<h3>Последни мерења</h3>'+points.slice(-10).reverse().map(x=>'<div class="ph-log"><span>'+htmlEscape(new Date(x.t).toLocaleString('mk-MK'))+'</span><strong>'+money(x.price)+'</strong></div>').join('');
 }
 async function refreshPrices(manual=false){
- if(priceBusy)return;priceBusy=true;$('#phRefresh').disabled=true;
- const rows=Object.values(priceHistory).filter(x=>manual||Date.now()-x.points.at(-1).t>=86400000).sort((a,b)=>a.points.at(-1).t-b.points.at(-1).t).slice(0,20);
- let done=0,failed=0;
- try{for(const row of rows){$('#phStatus').textContent='Проверка '+(done+failed+1)+' / '+rows.length;try{const ps=await window.setec.search(row.code);const match=ps.filter(p=>String(p.code)===row.code);if(!match.length)throw Error('Нема производ');recordPrices(match);done++;}catch{failed++;}await new Promise(r=>setTimeout(r,500));}$('#phStatus').textContent='Проверени: '+done+' · Неуспешни: '+failed+(rows.length===20?' · пакет до 20 производи':'');}finally{priceBusy=false;$('#phRefresh').disabled=false;}
+ if(priceBusy)return;const today=new Date().toLocaleDateString('sv-SE');if(!manual&&localStorage.getItem('ph-scan-day')===today)return;
+ priceBusy=true;$('#phRefresh').disabled=true;let total=0;
+ try{for(let offset=0;offset<1000;offset+=100){const batch=await window.setec.priceBatch(offset);recordPrices(batch.rows);total+=batch.rows.length;$('#phStatus').textContent='Скенирани цени: '+total; if(batch.count<100)break;await new Promise(r=>setTimeout(r,1200));}localStorage.setItem('ph-scan-day',today);$('#phStatus').textContent='Зачувани '+total+' цени · јавен индекс (до 1000 резултати)';}catch(e){$('#phStatus').textContent='Скенирани '+total+' · '+e.message;}finally{priceBusy=false;$('#phRefresh').disabled=false;}
 }
-$('#phFilter').oninput=renderPriceHistory;$('#phPeriod').onchange=renderPriceHistory;$('#phRefresh').onclick=()=>refreshPrices(true);
-document.addEventListener('click',e=>{const a=e.target.closest('[data-ph-code],[data-price-history]');if(!a)return;if(a.dataset.priceHistory){const p=findStored(a.dataset.priceHistory);if(!p)return;recordPrices([p]);priceSelected=String(p.code);showPage('prices');}else{priceSelected=a.dataset.phCode;renderPriceHistory();}});
+async function searchPriceCatalog(){const q=$('#phFilter').value.trim(),seq=++priceSearchSeq;priceResults=[];priceSelected='';renderPriceHistory();if(!q)return;$('#phStatus').textContent='Се пребарува Setec…';try{const ps=await window.setec.search(q);if(seq!==priceSearchSeq)return;recordPrices(ps);priceResults=[...new Set(ps.map(p=>String(p.code)).filter(c=>priceHistory[c]))];renderPriceHistory();$('#phStatus').textContent='Пронајдени '+priceResults.length+' производи';}catch(e){if(seq===priceSearchSeq)$('#phStatus').textContent=e.message;}}
+$('#phFilter').oninput=()=>{priceSearchSeq++;priceResults=[];renderPriceHistory();};$('#phSearch').onclick=searchPriceCatalog;$('#phFilter').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchPriceCatalog();}};$('#phPeriod').onchange=renderPriceHistory;$('#phRefresh').onclick=()=>refreshPrices(true);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ph-code],[data-price-history]');if(!a)return;if(a.dataset.priceHistory){const p=findStored(a.dataset.priceHistory);if(!p)return;recordPrices([p]);priceSelected=String(p.code);priceResults=[priceSelected];$('#phFilter').value=priceSelected;showPage('prices');}else{priceSelected=a.dataset.phCode;renderPriceHistory();}});
 setTimeout(()=>refreshPrices(),15000);setInterval(()=>refreshPrices(),3600000);

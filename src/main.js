@@ -139,13 +139,13 @@ function watchSearch(wc){
  callback({requestHeaders:details.requestHeaders});
  });
 }
-async function indexedSearch(q='',category='',limit=60,offset=0){
+async function indexedSearch(q='',category='',limit=60,offset=0,compact=false){
  if(!searchAuthorization){await catalogPage('https://www.setec.mk/');for(let i=0;i<20&&!searchAuthorization;i++)await wait(250);}
  if(!searchAuthorization)throw Error('Setec search authorization unavailable');
  const filter=["status = 'published'","is_web_active = 'true'"];
  if(category)filter.push('product_categories.handle = '+JSON.stringify(category));
  if(/^\d{4,8}$/.test(q))filter.push('external_id = '+JSON.stringify(q));
- const response=await net.fetch('https://search.sp.solslab.dev/indexes/products/search',{method:'POST',headers:{Authorization:searchAuthorization,'Content-Type':'application/json'},body:JSON.stringify({q:/^\d{4,8}$/.test(q)?'':q,filter:filter.join(' AND '),limit,offset,matchingStrategy:'all'}),signal:AbortSignal.timeout(9000)});
+ const response=await net.fetch('https://search.sp.solslab.dev/indexes/products/search',{method:'POST',headers:{Authorization:searchAuthorization,'Content-Type':'application/json'},body:JSON.stringify({q:/^\d{4,8}$/.test(q)?'':q,filter:filter.join(' AND '),limit,offset,matchingStrategy:'all',...(compact?{attributesToRetrieve:['external_id','variants.calculated_price']}: {})}),signal:AbortSignal.timeout(9000)});
  if(!response.ok){if(response.status===401||response.status===403)searchAuthorization='';throw Error('Search HTTP '+response.status);}
  const raw=await response.json();if(!Array.isArray(raw.hits))throw Error('Invalid search response');return raw.hits;
 }
@@ -230,6 +230,8 @@ async function gemini(mode,products){
 }
 app.whenReady().then(()=>{
  restoreSku();
+ ipcMain.handle('prices:batch',(_e,offset)=>catalogTask(async()=>{if(!Number.isInteger(offset)||offset<0||offset>=1000)throw Error('Невалидна страница');const hits=await indexedSearch('','',100,offset,true);return {count:hits.length,rows:hits.map(h=>({code:String(h.external_id||''),price:Number(h.variants?.[0]?.calculated_price?.calculated_amount),source:'live',fetchedAt:new Date().toISOString()})).filter(p=>/^\d{1,20}$/.test(p.code)&&Number.isFinite(p.price)&&p.price>0)};}));
+
  ipcMain.handle('catalog:home',()=>catalogTask(()=>catalogProducts('https://www.setec.mk/',true)));
  ipcMain.handle('catalog:categories',()=>catalogTask(catalogCategories));
  ipcMain.handle('catalog:products',(_e,url)=>{const u=new URL(String(url));if(!SETEC_ORIGINS.has(u.hostname)||u.protocol!=='https:'||! (/\/(categories|category|collections|collection)\//i.test(u.pathname)||u.pathname==='/search-result'))throw Error('Недозволена категорија.');return catalogTask(()=>catalogProducts(u.href));});
