@@ -31,7 +31,7 @@ async function fetchJson(template, vars) {
   let url = template;
   for (const [k,v] of Object.entries(vars)) url = url.replaceAll(`{${k}}`, encodeURIComponent(String(v)));
   if (!validTemplate(url)) throw new Error('Неважечка Setec HTTPS адреса.');
-  const controller = new AbortController(); const timeout = setTimeout(()=>controller.abort(), 18000);
+  const controller = new AbortController(); const timeout = setTimeout(()=>controller.abort(), 9000);
   try {
     const result = await net.fetch(url, {method:'GET', headers:{Accept:'application/json'}, signal:controller.signal});
     if (!result.ok) throw new Error('Setec серверот одговори со HTTP ' + result.status);
@@ -102,13 +102,13 @@ async function searchMerchantPage(query) {
       if(found.size>=50)break;
     }catch(e){}}return [...found.values()]})()`;
     let hits=[];
-    for(let delay of [200,250,350,500,700,1000,1500,2000,3000,5000]){
+    for(let delay of [100,150,200,300,400,500,700,1000,1500,2000]){
       await new Promise(resolve=>setTimeout(resolve,delay));
       if(contents.isDestroyed())throw new Error('Setec пребарувањето е прекинато.');
       try {
         const next=await contents.executeJavaScript(script,true);
         if(Array.isArray(next)&&next.length&&contents.getURL()===url){hits=next;break;}
-      }catch(err){if(delay===5000)throw err;}
+      }catch(err){if(delay===2000&&loadError)throw loadError;}
     }
     if(/^\d{4,8}$/.test(query)) {
       // An exact SKU can be verified only after loading the product's JSON details.
@@ -118,17 +118,44 @@ async function searchMerchantPage(query) {
   }finally{contents.removeListener('did-fail-load',onFail);}
 }
 const skuHandles=new Map();
-async function searchLive(q,s) {
-  const cached=skuHandles.get(q);if(cached){try{const p=await detailFor({handle:cached},s);if(p.code===q)return [p];}catch{}skuHandles.delete(q);}const hits=await merchantSearch(q);
-  if(!hits.length)return [];
-  const limit=/^\d{4,8}$/.test(q)?Math.min(hits.length,25):Math.min(hits.length,30);
-  const found=[];
-  hits.sort((a,b)=>Number(b.code===q)-Number(a.code===q));
-  for(let i=0;i<limit;i+=5){
-    const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s)));
-    for(const v of batch)if(v.status==='fulfilled'&&(!/^\d{4,8}$/.test(q)||v.value.code===q)){found.push(v.value);if(v.value.code)skuHandles.set(v.value.code,v.value.handle);if(/^\d{4,8}$/.test(q))return [v.value];}
-  }
-  return /^\d{4,8}$/.test(q)?found.slice(0,1):found;
+const skuFile=()=>path.join(app.getPath('userData'),'sku-index.json');
+function restoreSku(){try{for(const [k,v] of Object.entries(JSON.parse(fs.readFileSync(skuFile(),'utf8'))))skuHandles.set(k,v);}catch{}}
+function remember(p){if(p.code&&p.handle){skuHandles.set(p.code,p.handle);try{fs.writeFileSync(skuFile(),JSON.stringify(Object.fromEntries([...skuHandles].slice(-5000))));}catch{}}return p;}
+async function searchLive(q,s){
+ const exact=/^\d{4,8}$/.test(q),cached=skuHandles.get(q);
+ if(cached){try{const p=await detailFor({handle:cached},s);if(p.code===q)return [p];}catch{}skuHandles.delete(q);}
+ const hits=await merchantSearch(q);if(!hits.length)return [];
+ hits.sort((a,b)=>Number(b.code===q)-Number(a.code===q));
+ const load=async h=>remember(await detailFor(h,s));
+ if(exact){for(let i=0;i<Math.min(hits.length,25);i+=8){try{return [await Promise.any(hits.slice(i,i+8).map(async h=>{const p=await load(h);if(p.code!==q)throw Error('different SKU');return p;}))];}catch{}}return [];}
+ const found=[];for(let i=0;i<Math.min(hits.length,30);i+=8){const batch=await Promise.allSettled(hits.slice(i,i+8).map(load));for(const v of batch)if(v.status==='fulfilled')found.push(v.value);}return found;
+}
+let catalogWindow,catalogQueue=Promise.resolve(),catalogCache=new Map();
+function catalogTask(task){const result=catalogQueue.then(task,task);catalogQueue=result.catch(()=>{});return result;}
+async function catalogPage(url){
+ if(!catalogWindow||catalogWindow.isDestroyed()){catalogWindow=new BrowserWindow({show:false,width:1440,height:1000,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:setec-catalog'}});catalogWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));}
+ const wc=catalogWindow.webContents;await Promise.race([wc.loadURL(url),new Promise((_,reject)=>setTimeout(()=>reject(Error('Setec каталогот не одговори.')),12000))]);return wc;
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const productLinks=()=>Array.from(new Set([...document.querySelectorAll('a[href*="/products/"]')].map(a=>a.href))).map(href=>{try{const u=new URL(href);return ['setec.mk','www.setec.mk'].includes(u.hostname)?u.pathname.split('/').filter(Boolean).pop():null;}catch{return null;}}).filter(Boolean);
+async function catalogProducts(url,home=false){
+ const cached=catalogCache.get(url);if(cached&&Date.now()-cached.time<120000)return cached.data;
+ const wc=await catalogPage(url);let handles=[];
+ for(let i=0;i<12;i++){handles=await wc.executeJavaScript('('+productLinks.toString()+')()');if(handles.length)break;await wait(300);}
+ if(home){const labels=await wc.executeJavaScript(`[...document.querySelectorAll('button')].filter(b=>b.closest('section')?.innerText.includes('Сетек препорачува')).map(b=>b.innerText.trim()).filter(Boolean).slice(0,8)`);for(const label of labels){await wc.executeJavaScript(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()===${JSON.stringify(label)})?.click()`);await wait(350);handles.push(...await wc.executeJavaScript('('+productLinks.toString()+')()'));}}
+ const unique=[...new Set(handles)].slice(0,home?48:60),data=[];for(let i=0;i<unique.length;i+=8){const results=await Promise.allSettled(unique.slice(i,i+8).map(handle=>detailFor({handle},loadSettings()).then(remember)));for(const v of results)if(v.status==='fulfilled')data.push(v.value);}
+ if(data.length)catalogCache.set(url,{time:Date.now(),data});return data;
+}
+async function catalogCategories(){
+ const cached=catalogCache.get('categories');if(cached&&Date.now()-cached.time<3600000)return cached.data;
+ const wc=await catalogPage('https://www.setec.mk/');await wait(500);
+ const open=await wc.executeJavaScript(`(()=>{const e=[...document.querySelectorAll('button,a,span,div')].find(e=>e.children.length===0&&e.textContent.trim()==='ПРОИЗВОДИ');if(!e)return null;const r=e.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);
+ if(open){wc.sendInputEvent({type:'mouseMove',...open});wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...open});wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...open});await wait(400);}
+ const scan=()=>[...document.querySelectorAll('a[href]')].filter(a=>a.getClientRects().length).map(a=>({name:a.innerText.trim(),url:a.href})).filter(a=>a.name&&a.name.length<160&&/\/(categories|category|collections|collection)\//i.test(new URL(a.url).pathname));
+ const items=await wc.executeJavaScript('('+scan.toString()+')()');
+ const roots=await wc.executeJavaScript(`(()=>{const names=['КОМПЈУТЕРИ И IT ОПРЕМА','ПРЕНОСНИ КОМПЈУТЕРИ И ТАБЛЕТИ','КОНЗОЛИ ЗА ИГРАЊЕ','ТВ/АУДИО/ВИДЕО','ТЕЛЕФОНИ/ФОТО И НАВИГАЦИЈА','БЕЛА ТЕХНИКА','МАЛИ АПАРАТИ','ЛАДЕЊЕ И ГРЕЕЊЕ','СПОРТ И РЕКРЕАЦИЈА','ДОМ, ГРАДИНА И АЛАТИ','ОСВЕТЛУВАЊЕ И БАТЕРИИ','ЗЕЛЕНА ЕНЕРГИЈА И СИСТЕМИ ЗА СКЛАДИРАЊЕ'];return [...document.querySelectorAll('a,button,span,div')].filter(e=>e.children.length===0&&names.includes(e.textContent.trim().toUpperCase())&&e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {name:e.textContent.trim(),x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};});})()`);
+ const groups=[];for(const root of roots){wc.sendInputEvent({type:'mouseMove',x:root.x,y:root.y});await wait(220);const links=await wc.executeJavaScript('('+scan.toString()+')()');groups.push({name:root.name,links:[...new Map(links.map(l=>[l.url,l])).values()]});}
+ const data=groups.length?groups:[{name:'Категории од Setec',links:[...new Map(items.map(l=>[l.url,l])).values()]}];if(data.some(g=>g.links.length))catalogCache.set('categories',{time:Date.now(),data});return data;
 }
 function plainDescription(value){return typeof value==='string'?value.replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim():'';}
 async function enrichProduct(product){
@@ -174,6 +201,10 @@ async function gemini(mode,products){
  }finally{aiBusy=false;}
 }
 app.whenReady().then(()=>{
+ restoreSku();
+ ipcMain.handle('catalog:home',()=>catalogTask(()=>catalogProducts('https://www.setec.mk/',true)));
+ ipcMain.handle('catalog:categories',()=>catalogTask(catalogCategories));
+ ipcMain.handle('catalog:products',(_e,url)=>{const u=new URL(String(url));if(!SETEC_ORIGINS.has(u.hostname)||u.protocol!=='https:'||! /\/(categories|category|collections|collection)\//i.test(u.pathname))throw Error('Недозволена категорија.');return catalogTask(()=>catalogProducts(u.href));});
   ipcMain.handle('ai:configured',()=>Boolean(aiKey()));
   ipcMain.handle('ai:save',(_e,key)=>{if(typeof key!=='string'||key.length>500)throw Error('Невалиден клуч.');if(!key.trim()){fs.rmSync(aiFile(),{force:true});return false;}if(!safeStorage.isEncryptionAvailable())throw Error('Безбедното складирање не е достапно.');fs.writeFileSync(aiFile(),safeStorage.encryptString(key.trim()));return true;});
   ipcMain.handle('ai:run',(_e,mode,products)=>{if(!['test','description','compare'].includes(mode)||!Array.isArray(products)||products.length!==(mode==='compare'?2:mode==='description'?1:0))throw Error('Невалидно AI барање.');return gemini(mode,products);});

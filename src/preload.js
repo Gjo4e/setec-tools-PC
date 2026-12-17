@@ -13,5 +13,8 @@ contextBridge.exposeInMainWorld('setec', Object.freeze({
   aiConfigured:()=>ipcRenderer.invoke('ai:configured'),
   aiSave:key=>ipcRenderer.invoke('ai:save',key),
   aiRun:(mode,products)=>ipcRenderer.invoke('ai:run',mode,products),
+  catalogHome:()=>ipcRenderer.invoke('catalog:home'),
+  catalogCategories:()=>ipcRenderer.invoke('catalog:categories'),
+  catalogProducts:url=>ipcRenderer.invoke('catalog:products',url),
   openSite: url => ipcRenderer.invoke('external:open',url)
 }));
