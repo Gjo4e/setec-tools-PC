@@ -6,7 +6,7 @@ let win;
 const SETEC_ORIGINS = new Set(['setec.mk', 'www.setec.mk']);
 const DEFAULT_SETTINGS = { detailEndpoint: 'https://www.setec.mk/api/medusa/products-with-details-web?handle={handle}', searchEndpoint: '', searchKey: '', months: 24, interestPct: 0 };
 function settingsFile() {return path.join(app.getPath('userData'), 'settings.json');}
-function loadSettings() {try {const s = {...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))}; if (!s.detailEndpoint) s.detailEndpoint = DEFAULT_SETTINGS.detailEndpoint; return s;} catch {return {...DEFAULT_SETTINGS};}}
+function loadSettings() {try {const saved=JSON.parse(fs.readFileSync(settingsFile(),'utf8'));return {...DEFAULT_SETTINGS,months:saved.months??24,interestPct:saved.interestPct??0};}catch{return {...DEFAULT_SETTINGS};}}
 function validTemplate(value) {
   if (!value) return true;
   try {const u = new URL(value.replaceAll('{handle}', 'demo').replaceAll('{query}', 'demo').replaceAll('{code}', '12345'));
@@ -15,13 +15,13 @@ function validTemplate(value) {
 }
 function cleanSettings(incoming) {
   const s = {...loadSettings()};
-  for (const k of ['detailEndpoint', 'searchEndpoint']) {
+  for (const k of []) {
     if (typeof incoming[k] === 'string') {
       const v = incoming[k].trim(); if (!validTemplate(v)) throw new Error('Дозволени се само HTTPS адреси на setec.mk.');
       s[k] = v;
     }
   }
-  if (typeof incoming.searchKey === 'string') s.searchKey = incoming.searchKey.trim();
+  // No search key is required. The application uses Setec's public search page.
   for (const k of ['months', 'interestPct']) if (Number.isFinite(Number(incoming[k]))) s[k] = Number(incoming[k]);
   if (!Number.isInteger(s.months) || s.months < 1 || s.months > 120) throw new Error('Број на рати: од 1 до 120.');
   if (s.interestPct < 0 || s.interestPct > 100) throw new Error('Камата: од 0 до 100%.');
@@ -69,18 +69,68 @@ function parseProduct(input) {
     fetchedAt: new Date().toISOString(), source: 'live'
   };
 }
+const SEARCH_PAGE = 'https://www.setec.mk/search-result?q=';
+let merchantWindow = null;
+let merchantQueue = Promise.resolve();
+function merchantSearch(query) {
+  const task=()=>searchMerchantPage(query);
+  const result=merchantQueue.then(task,task);
+  merchantQueue=result.catch(()=>{});
+  return result;
+}
+async function searchMerchantPage(query) {
+  if (!merchantWindow || merchantWindow.isDestroyed()) {
+    merchantWindow = new BrowserWindow({show:false,width:1280,height:850,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:setec-merchant'}});
+    merchantWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  }
+  const contents=merchantWindow.webContents;
+  const url=SEARCH_PAGE+encodeURIComponent(query);
+  let loadError=null;
+  const onFail=(_e,code,description,validated,isMain)=>{if(isMain)loadError=new Error('Setec страницата не се отвори: '+description);};
+  contents.on('did-fail-load',onFail);
+  try {
+    await contents.loadURL(url);
+    if(loadError)throw loadError;
+    const script = `(()=>{let found=new Map();for(let a of document.querySelectorAll('a[href*="/products/"]')) {try {
+      let u=new URL(a.getAttribute('href'),location.href);
+      if(!['setec.mk','www.setec.mk'].includes(u.hostname)||!u.pathname.startsWith('/products/')||found.has(u.pathname))continue;
+      let p=a.closest('article,li,[class*="product"],[class*="Product"],[class*="card"],[class*="Card"]')||a.parentElement||a;
+      let name=(p.querySelector('h2,h3,h4,[class*="title"],[class*="name"]')?.textContent||a.title||a.textContent||u.pathname.split('/').pop().replace(/-/g,' ')).trim().replace(/\\s+/g,' ').slice(0,220);
+      let txt=(p.innerText||'').replace(/\\s+/g,' ');
+      let sku=txt.match(/(?:Шифра|SKU)\\s*:?\\s*([0-9]{4,8})/i)?.[1]||'';
+      found.set(u.pathname,{handle:u.pathname.split('/').filter(Boolean).pop(),title:name,code:sku});
+      if(found.size>=50)break;
+    }catch(e){}}return [...found.values()]})()`;
+    let hits=[];
+    for(let delay of [500,800,1100,1500,2200,3000,4000,5000]){
+      await new Promise(resolve=>setTimeout(resolve,delay));
+      if(contents.isDestroyed())throw new Error('Setec пребарувањето е прекинато.');
+      try {
+        const next=await contents.executeJavaScript(script,true);
+        if(Array.isArray(next)&&next.length){hits=next;break;}
+      }catch(err){if(delay===5000)throw err;}
+    }
+    if(/^\\d{4,8}$/.test(query)) {
+      // An exact SKU can be verified only after loading the product's JSON details.
+      return hits;
+    }
+    return hits;
+  }finally{contents.removeListener('did-fail-load',onFail);}
+}
 async function searchLive(q,s) {
-  if (!s.searchKey) throw new Error('Внеси го Meilisearch search клучот во Поставки.');
-  const response=await net.fetch('https://search.sp.solslab.dev/indexes/products/search',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+s.searchKey,Origin:'https://www.setec.mk',Referer:'https://www.setec.mk/'},body:JSON.stringify({q,limit:30,offset:0,filter:"status = 'published' AND is_web_active = 'true'",matchingStrategy:'all'}),signal:AbortSignal.timeout(18000)});
-  if(!response.ok) throw new Error('Search HTTP '+response.status);
-  const raw=await response.json();
-  let hits=findProducts(raw);
-  if(/^\d{4,8}$/.test(q)) hits=hits.filter(p=>String(p.external_id||p.code||p.sku||'')===q || (p.variants||[]).some(v=>String(v.sku||'')===q));
-  return hits;
+  const hits=await merchantSearch(q);
+  if(!hits.length)return [];
+  const limit=/^\\d{4,8}$/.test(q)?Math.min(hits.length,25):Math.min(hits.length,30);
+  const found=[];
+  for(let i=0;i<limit;i+=5){
+    const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s)));
+    for(const v of batch)if(v.status==='fulfilled'&&(!/^\\d{4,8}$/.test(q)||v.value.code===q))found.push(v.value);
+  }
+  return found;
 }
 async function detailFor(hit,s) {
-  if(!hit.handle) throw new Error('Недостасува handle за производот.');
-  return parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.external_id||'',query:''}));
+  if(!hit.handle)throw new Error('Недостасува handle за производот.');
+  return parseProduct(await fetchJson(s.detailEndpoint,{handle:hit.handle,code:hit.code||'',query:''}));
 }
 function findProducts(raw) {
   if (Array.isArray(raw)) return raw;
@@ -102,7 +152,7 @@ app.whenReady().then(()=>{
     const code=String(input?.code || '').trim();const handle=String(input?.handle || '').trim();
     if (code.length > 120 || handle.length > 200) throw new Error('Пребарувањето е предолго.');
     const s=loadSettings();if (!s.detailEndpoint) throw new Error('За читање во живо постави Detail Request URL во Поставки (од Network → Fetch/XHR).');
-    if (!handle && code && !s.detailEndpoint.includes('{code}')) {const hits=await searchLive(code,s); if(hits.length!==1) throw new Error('Не е пронајден единствен производ за шифрата.'); return detailFor(hits[0],s);}
+    if (!handle && code && !s.detailEndpoint.includes('{code}')) {const hits=await searchLive(code,s); if(hits.length!==1) throw new Error('Не е пронајден единствен производ за шифрата.'); return hits[0];}
     const response = await fetchJson(s.detailEndpoint,{code,handle:handle || code,query:code});
     const product=parseProduct(response);
     if (code && product.code && /^\d+$/.test(code) && product.code !== code) throw new Error('Одговорот е за друга шифра ('+product.code+'). Провери го URL шаблонот.');
@@ -115,10 +165,12 @@ app.whenReady().then(()=>{
       const product=parseProduct(await fetchJson(s.detailEndpoint,{code:q,handle:q,query:q}));
       if (product.code !== q) throw new Error('Пронајден е друг производ.');return [product];
     }
-    if (!s.searchEndpoint) {const hits=await searchLive(q,s); const out=[]; for(let i=0;i<hits.length;i+=5){const batch=await Promise.allSettled(hits.slice(i,i+5).map(h=>detailFor(h,s))); for(const x of batch) if(x.status==='fulfilled') out.push(x.value); } if(hits.length&&!out.length) throw new Error('Не може да се прочитаат деталите од Setec.'); return out;}
+    return searchLive(q,s);
+    /* Legacy custom search endpoint disabled; browser page is authoritative. */
+    /*
     const raw=await fetchJson(s.searchEndpoint,{query:q,code:q,handle:q});
     const results=findProducts(raw).slice(0,70);
-    return results.map(p=>{try{return parseProduct(p);}catch{return null;}}).filter(Boolean);
+    return results.map(p=>{try{return parseProduct(p);}catch{return null;}}).filter(Boolean);*/
   });
   ipcMain.handle('external:open', (_e, url) => {const parsed = new URL(String(url)); if(parsed.protocol !== 'https:' || !SETEC_ORIGINS.has(parsed.hostname)) throw new Error('Недозволена врска.');return shell.openExternal(parsed.toString());});
   createWindow(); app.on('activate',()=>{if (BrowserWindow.getAllWindows().length===0) createWindow();});
